@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { drawFish, makeFish, type Fish } from "@/lib/koi/fish";
+import { drawFish, makeFish, rnd, type Fish } from "@/lib/koi/fish";
+import { stepFish } from "@/lib/koi/swim";
+import { drawPads, makePads, type Pad } from "@/lib/koi/pads";
 
 const FISH_ALPHA = 0.68; // fish are kept soft so the name stays in front
+const STEP_MS = 1000 / 60; // the swimming rules run at a fixed 60 steps per second
 
 export default function Pond() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -23,10 +26,13 @@ export default function Pond() {
     let H = 0;
     let S = 1;
     let raf = 0;
-    let fish: Fish | null = null;
+    let last = 0;
+    let acc = 0;
+    let fish: Fish[] = [];
+    let pads: Pad[] = [];
 
     function render(t: number) {
-      if (!main || !fx || !fish) return;
+      if (!main || !fx) return;
       main.clearRect(0, 0, W, H);
 
       // drifting light on the water
@@ -44,16 +50,20 @@ export default function Pond() {
       main.globalCompositeOperation = "source-over";
 
       fx.clearRect(0, 0, W, H);
-      drawFish(fx, fish, t, S);
+      for (const f of fish) drawFish(fx, f, t, S);
       main.globalAlpha = FISH_ALPHA;
       main.drawImage(layer, 0, 0, W, H);
       main.globalAlpha = 1;
+
+      drawPads(main, pads, t); // pads float on top of the fish
     }
 
     function size() {
       if (!canvas || !hero || !main || !fx) return;
+      const nw = hero.clientWidth;
+      const rebuild = fish.length === 0 || nw !== W;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = hero.clientWidth;
+      W = nw;
       H = hero.clientHeight;
       canvas.width = W * dpr;
       canvas.height = H * dpr;
@@ -61,17 +71,23 @@ export default function Pond() {
       layer.height = canvas.height;
       main.setTransform(dpr, 0, 0, dpr, 0, 0);
       fx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      S = W < 600 ? 0.62 : 1;
-      // one kohaku, resting low on the left, so the whole body is easy to see
-      fish = makeFish(0, W * 0.32, H * 0.72, -0.35, S);
+      if (rebuild) {
+        S = W < 600 ? 0.62 : 1;
+        const n = W < 600 ? 6 : 9;
+        fish = Array.from({ length: n }, (_, i) =>
+          makeFish(i, rnd(120, W - 120), rnd(120, H - 120), rnd(0, 6.283), S),
+        );
+        pads = makePads(W, H, S);
+      }
       if (reduce) render(0);
     }
 
     function tick(t: number) {
-      if (fish) {
-        // the fish does not swim yet (commit 6): only the tail and fins move
-        fish.ph += 0.04 + fish.sp * 0.05;
-        fish.pf += 0.03 + fish.sp * 0.03;
+      acc += Math.min(t - last, 50); // ignore long gaps, e.g. after switching tabs
+      last = t;
+      while (acc >= STEP_MS) {
+        stepFish(fish, W, H);
+        acc -= STEP_MS;
       }
       render(t);
       raf = requestAnimationFrame(tick);
@@ -80,7 +96,12 @@ export default function Pond() {
     size();
     const observer = new ResizeObserver(size);
     observer.observe(hero);
-    if (!reduce) raf = requestAnimationFrame(tick);
+    if (!reduce) {
+      raf = requestAnimationFrame((t) => {
+        last = t;
+        tick(t);
+      });
+    }
 
     return () => {
       cancelAnimationFrame(raf);
