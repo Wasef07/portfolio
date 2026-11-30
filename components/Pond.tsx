@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { drawFish, makeFish, rnd, type Fish } from "@/lib/koi/fish";
-import { stepFish } from "@/lib/koi/swim";
+import { makeWorld, stepFish } from "@/lib/koi/swim";
+import { drawEffects } from "@/lib/koi/effects";
 import { drawPads, makePads, type Pad } from "@/lib/koi/pads";
 
 const FISH_ALPHA = 0.68; // fish are kept soft so the name stays in front
@@ -28,6 +29,7 @@ export default function Pond() {
     let raf = 0;
     let last = 0;
     let acc = 0;
+    const world = makeWorld();
     let fish: Fish[] = [];
     let pads: Pad[] = [];
 
@@ -48,6 +50,8 @@ export default function Pond() {
         main.fillRect(lx - lr, ly - lr, lr * 2, lr * 2);
       }
       main.globalCompositeOperation = "source-over";
+
+      drawEffects(main, world, S); // ripples and food sit under the fish
 
       fx.clearRect(0, 0, W, H);
       for (const f of fish) drawFish(fx, f, t, S);
@@ -86,12 +90,43 @@ export default function Pond() {
       acc += Math.min(t - last, 50); // ignore long gaps, e.g. after switching tabs
       last = t;
       while (acc >= STEP_MS) {
-        stepFish(fish, W, H);
+        stepFish(fish, world, W, H, S, performance.now());
         acc -= STEP_MS;
       }
       render(t);
       raf = requestAnimationFrame(tick);
     }
+
+    /* the pointer: moving over the pond startles fish, clicking drops food */
+    function onMove(e: PointerEvent) {
+      const r = hero!.getBoundingClientRect();
+      const p = world.pointer;
+      p.x = e.clientX - r.left;
+      p.y = e.clientY - r.top;
+      p.active = true;
+      p.lastMove = performance.now();
+    }
+    function onLeave() {
+      world.pointer.active = false;
+    }
+    function onUp(e: PointerEvent) {
+      if (e.pointerType === "touch") world.pointer.active = false;
+    }
+    function onDown(e: PointerEvent) {
+      if ((e.target as Element).closest("a,button")) return; // buttons keep working
+      const r = hero!.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const y = e.clientY - r.top;
+      world.pointer.calmUntil = performance.now() + 1200; // fish ignore the cursor briefly so they can eat
+      world.ripples.push({ x, y, r: 4, a: 1 });
+      for (let i = 0; i < 6; i++)
+        world.food.push({ x: x + rnd(-20, 20), y: y + rnd(-14, 14), life: 520 });
+      if (reduce) render(0);
+    }
+    hero.addEventListener("pointermove", onMove);
+    hero.addEventListener("pointerleave", onLeave);
+    hero.addEventListener("pointerup", onUp);
+    hero.addEventListener("pointerdown", onDown);
 
     size();
     const observer = new ResizeObserver(size);
@@ -106,6 +141,10 @@ export default function Pond() {
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
+      hero.removeEventListener("pointermove", onMove);
+      hero.removeEventListener("pointerleave", onLeave);
+      hero.removeEventListener("pointerup", onUp);
+      hero.removeEventListener("pointerdown", onDown);
     };
   }, []);
 
