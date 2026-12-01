@@ -22,7 +22,10 @@ export default function Pond() {
     const fx = layer.getContext("2d");
     if (!main || !fx) return;
 
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reduce = mq.matches;
+    let visible = true; // is the hero on screen?
+    let running = false; // is the animation loop going?
     let W = 0;
     let H = 0;
     let S = 1;
@@ -87,7 +90,8 @@ export default function Pond() {
     }
 
     function tick(t: number) {
-      acc += Math.min(t - last, 50); // ignore long gaps, e.g. after switching tabs
+      if (!running) return;
+      acc += Math.max(0, Math.min(t - last, 50)); // ignore long gaps
       last = t;
       while (acc >= STEP_MS) {
         stepFish(fish, world, W, H, S, performance.now());
@@ -128,19 +132,52 @@ export default function Pond() {
     hero.addEventListener("pointerup", onUp);
     hero.addEventListener("pointerdown", onDown);
 
-    size();
-    const observer = new ResizeObserver(size);
-    observer.observe(hero);
-    if (!reduce) {
-      raf = requestAnimationFrame((t) => {
-        last = t;
-        tick(t);
-      });
+    /* start and stop the loop: nothing runs while the hero is off screen,
+       the tab is hidden, or the visitor prefers reduced motion */
+    function stop() {
+      running = false;
+      cancelAnimationFrame(raf);
+    }
+    function start() {
+      if (running || reduce || !visible || document.hidden) return;
+      running = true;
+      last = performance.now();
+      acc = 0;
+      raf = requestAnimationFrame(tick);
+    }
+    function onMotionChange(e: MediaQueryListEvent) {
+      reduce = e.matches;
+      if (reduce) {
+        stop();
+        render(performance.now()); // leave one still frame
+      } else {
+        start();
+      }
+    }
+    function onVisibility() {
+      if (document.hidden) stop();
+      else start();
     }
 
+    size();
+    const resizeObserver = new ResizeObserver(size);
+    resizeObserver.observe(hero);
+    const viewObserver = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) start();
+      else stop();
+    });
+    viewObserver.observe(hero);
+    mq.addEventListener("change", onMotionChange);
+    document.addEventListener("visibilitychange", onVisibility);
+    start();
+
     return () => {
-      cancelAnimationFrame(raf);
-      observer.disconnect();
+      stop();
+      resizeObserver.disconnect();
+      viewObserver.disconnect();
+      mq.removeEventListener("change", onMotionChange);
+      document.removeEventListener("visibilitychange", onVisibility);
       hero.removeEventListener("pointermove", onMove);
       hero.removeEventListener("pointerleave", onLeave);
       hero.removeEventListener("pointerup", onUp);
