@@ -1,3 +1,4 @@
+import About from "@/components/About";
 import Hero from "@/components/Hero";
 import Nav from "@/components/Nav";
 
@@ -7,9 +8,7 @@ export default function Home() {
       <Nav />
       <main>
         <Hero />
-        <section id="about" className="grid min-h-screen place-items-center bg-c2">
-          <h2 className="font-display text-4xl">About</h2>
-        </section>
+        <About />
         <section id="projects" className="grid min-h-screen place-items-center bg-c3">
           <h2 className="font-display text-4xl">Projects</h2>
         </section>
