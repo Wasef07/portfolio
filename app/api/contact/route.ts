@@ -1,4 +1,18 @@
+import arcjet, { detectBot, fixedWindow, shield } from "@arcjet/next";
 import { Resend } from "resend";
+
+// Protection for the contact form (set ARCJET_KEY in .env.local).
+// Every rule is in LIVE mode: Arcjet's default is DRY_RUN, which only logs and blocks nothing.
+const aj = process.env.ARCJET_KEY
+  ? arcjet({
+      key: process.env.ARCJET_KEY,
+      rules: [
+        shield({ mode: "LIVE" }), // blocks common attacks, such as injection attempts
+        detectBot({ mode: "LIVE", allow: [] }), // blocks automated clients (real browsers pass)
+        fixedWindow({ mode: "LIVE", window: "1h", max: 5 }), // 5 messages per hour per visitor
+      ],
+    })
+  : null;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -7,6 +21,18 @@ function clean(value: unknown, max: number) {
 }
 
 export async function POST(request: Request) {
+  if (aj) {
+    const decision = await aj.protect(request);
+    if (decision.isDenied()) {
+      if (decision.reason.isRateLimit()) {
+        return Response.json({ error: "Too many messages. Please try again later." }, { status: 429 });
+      }
+      return Response.json({ error: "Request blocked." }, { status: 403 });
+    }
+  } else {
+    console.warn("ARCJET_KEY is not set: the contact form has no rate limiting or bot protection.");
+  }
+
   let body: unknown;
   try {
     body = await request.json();

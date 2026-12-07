@@ -3,13 +3,14 @@
 import { useState, type FormEvent } from "react";
 import { useReveal } from "@/lib/useReveal";
 
-const EMAIL = "skwasefmostafa3@gmail.com";
+const EMAIL = "sk.wasef.mostafa.dev@gmail.com";
 
-type Status = "idle" | "sending" | "sent" | "error";
+type Status = "idle" | "sending" | "sent" | "limited" | "error";
 const MESSAGES: Record<Status, string> = {
   idle: "",
   sending: "Sending…",
   sent: "Thanks! Your message is on its way.",
+  limited: `You have sent a few messages already. Please try again later, or email me at ${EMAIL}.`,
   error: `Something went wrong. You can email me directly at ${EMAIL}.`,
 };
 
@@ -50,6 +51,10 @@ export default function Contact() {
           website: data.get("website"), // hidden spam trap
         }),
       });
+      if (res.status === 429) {
+        setStatus("limited");
+        return;
+      }
       if (!res.ok) throw new Error("failed");
       form.reset();
       setStatus("sent");
