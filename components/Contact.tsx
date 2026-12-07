@@ -5,6 +5,14 @@ import { useReveal } from "@/lib/useReveal";
 
 const EMAIL = "skwasefmostafa3@gmail.com";
 
+type Status = "idle" | "sending" | "sent" | "error";
+const MESSAGES: Record<Status, string> = {
+  idle: "",
+  sending: "Sending…",
+  sent: "Thanks! Your message is on its way.",
+  error: `Something went wrong. You can email me directly at ${EMAIL}.`,
+};
+
 const label = "mb-2 block text-sm text-[#9CC9E0]";
 const field =
   "min-h-12 w-full border border-[rgba(170,215,240,.28)] bg-[rgba(255,255,255,.05)] px-3.5 py-3 font-mono text-[15px] text-[#F3EBDD]";
@@ -24,22 +32,30 @@ const iconSvg = {
 export default function Contact() {
   const leftRef = useReveal<HTMLDivElement>();
   const rightRef = useReveal<HTMLDivElement>("data-reveal", 0.15);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<Status>("idle");
 
-  // for now the form opens the visitor's email app with the message filled in;
-  // commit 12 replaces this with a real email route
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const name = String(data.get("name") ?? "");
-    const email = String(data.get("email") ?? "");
-    const message = String(data.get("message") ?? "");
-    window.location.href =
-      `mailto:${EMAIL}?subject=` +
-      encodeURIComponent(`Portfolio message from ${name}`) +
-      `&body=` +
-      encodeURIComponent(`${message}\n\n${name} (${email})`);
-    setStatus("Opening your email app. Send the draft to finish.");
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    setStatus("sending");
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: data.get("name"),
+          email: data.get("email"),
+          message: data.get("message"),
+          website: data.get("website"), // hidden spam trap
+        }),
+      });
+      if (!res.ok) throw new Error("failed");
+      form.reset();
+      setStatus("sent");
+    } catch {
+      setStatus("error");
+    }
   }
 
   return (
@@ -90,13 +106,21 @@ export default function Contact() {
               <label htmlFor="m" className={label}>Message</label>
               <textarea id="m" name="message" rows={5} required placeholder="Tell me about your idea" className={`${field} resize-y`} />
             </div>
+            <input
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="absolute left-[-9999px] h-0 w-0 opacity-0"
+            />
             <button
               type="submit"
-              className="min-h-12 cursor-pointer self-start border-0 bg-[#FF7A2F] px-8 font-mono text-[13px] font-bold uppercase tracking-[.12em] text-c0"
+              disabled={status === "sending"}
+              className="min-h-12 cursor-pointer self-start border-0 bg-[#FF7A2F] px-8 font-mono text-[13px] font-bold uppercase tracking-[.12em] text-c0 disabled:cursor-wait disabled:opacity-60"
             >
               Send message
             </button>
-            <div role="status" className="min-h-[22px] text-sm text-[#9CC9E0]">{status}</div>
+            <div role="status" className="min-h-[22px] text-sm text-[#9CC9E0]">{MESSAGES[status]}</div>
           </form>
         </div>
       </div>
