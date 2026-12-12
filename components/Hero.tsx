@@ -42,7 +42,14 @@ export default function Hero() {
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-7 flex flex-col items-center gap-1 px-5 text-[12.5px] text-ink2 sm:flex-row sm:justify-between sm:px-10">
-        <span>Click to feed the koi · move to startle them</span>
+        <span>
+          <span className="pointer-coarse:hidden">
+            Click to feed the koi · move to startle them
+          </span>
+          <span className="hidden pointer-coarse:inline">
+            Tap to feed the koi
+          </span>
+        </span>
         <span>Scroll to dive</span>
       </div>
     </header>

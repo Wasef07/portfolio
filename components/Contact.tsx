@@ -16,7 +16,7 @@ const MESSAGES: Record<Status, string> = {
 
 const label = "mb-2 block text-sm text-[#9CC9E0]";
 const field =
-  "min-h-12 w-full border border-[rgba(170,215,240,.28)] bg-[rgba(255,255,255,.05)] px-3.5 py-3 font-mono text-[15px] text-[#F3EBDD]";
+  "min-h-12 w-full border border-[rgba(170,215,240,.28)] bg-[rgba(255,255,255,.05)] px-3.5 py-3 font-mono text-base text-[#F3EBDD]";
 const iconLink =
   "grid h-14 w-14 place-items-center rounded-full border border-[#6FA6C4] text-[#F3EBDD] transition-colors duration-200 hover:border-[#FF7A2F] hover:bg-[#FF7A2F] hover:text-c0";
 const iconSvg = {

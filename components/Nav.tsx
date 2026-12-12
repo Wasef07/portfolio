@@ -68,7 +68,7 @@ export default function Nav() {
           href="/resume.pdf"
           target="_blank"
           rel="noopener noreferrer"
-          className="ml-2 border border-[rgba(234,244,250,.55)] px-4 py-3 font-bold tracking-[.06em] transition-colors hover:bg-ink hover:text-c0"
+          className="ml-1 border border-[rgba(234,244,250,.55)] px-3 py-3 font-bold tracking-[.06em] transition-colors hover:bg-ink hover:text-c0 sm:ml-2 sm:px-4"
         >
           Resume
         </a>
