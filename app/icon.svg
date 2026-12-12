@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Wasef — developer signature">
+  <title>Wasef — developer signature</title>
+  <style>
+    .signature { fill: #082F52; }
+    @media (prefers-color-scheme: dark) { .signature { fill: #EAF4FA; } }
+  </style>
+  <path class="signature" fill="#082F52" d="M3 13h8l10 27 8-20h6l8 20 10-27h8L46 49h-6l-8-20-8 20h-6z"/>
+  <path fill="#FF7A2F" d="M48 53h13v5H48z"/>
+</svg>
